@@ -1,0 +1,90 @@
+##### LIFE750 assessment 2- report 
+##### these commands were ran via university pc WSL Ubuntu
+
+
+####Create conda environment
+conda create -n life750
+
+# activate env..
+conda activate life750
+
+# install required tools (from canvas)
+conda install -c bioconda bwa samtools bcftools fastqc
+
+
+# Move into project data directory (downloaded using the updated script announcement)
+cd ~/LIFE750_Cycle2/data
+
+# check files given
+ls -lh
+
+# view metadata and input files to see contents
+cat sample_metadata.tsv
+head gene_counts.tsv
+cat GeneX_reference.fa
+head gene_x_binding_sites.bed
+cat GeneX.gff3
+head genes.gff3
+grep -c "gene" genes.gff3
+head normal_GeneX_R1.fastq ## all files present and seem correct
+
+# index GeneX reference sequence
+bwa index GeneX_reference.fa
+
+# create results directories tp put into
+mkdir -p ../results/variant_calling
+mkdir -p ../results/variant_calling/bam
+mkdir -p ../results/variant_calling/qc
+mkdir -p ../results/variant_calling/vcf
+
+# aligning the normal reads to the GeneX reference
+bwa mem GeneX_reference.fa normal_GeneX_R1.fastq normal_GeneX_R2.fastq > ../results/variant_calling/normal.sam
+
+# aligning the mutant reads to the GeneX reference
+bwa mem GeneX_reference.fa mutant_GeneX_R1.fastq mutant_GeneX_R2.fastq > ../results/variant_calling/mutant.sam
+
+# convert SAM to BAM with package 
+samtools view -bS ../results/variant_calling/normal.sam > ../results/variant_calling/bam/normal.bam
+
+samtools view -bS ../results/variant_calling/mutant.sam > ../results/variant_calling/bam/mutant.bam
+
+# sort the BAM files
+samtools sort ../results/variant_calling/bam/normal.bam -o ../results/variant_calling/bam/normal_sorted.bam
+
+samtools sort ../results/variant_calling/bam/mutant.bam -o ../results/variant_calling/bam/mutant_sorted.bam
+
+# index the new sorted BAM files
+samtools index ../results/variant_calling/bam/normal_sorted.bam
+
+samtools index ../results/variant_calling/bam/mutant_sorted.bam
+
+# assess the quality of the alignment 
+samtools flagstat ../results/variant_calling/bam/normal_sorted.bam #all good
+
+samtools flagstat ../results/variant_calling/bam/mutant_sorted.bam #all good
+
+# look at sequencing depth
+samtools depth ../results/variant_calling/bam/normal_sorted.bam | head #(only first few rows)
+
+samtools depth ../results/variant_calling/bam/mutant_sorted.bam | head
+
+# to make the mpileup files:
+samtools mpileup -f GeneX_reference.fa ../results/variant_calling/bam/normal_sorted.bam > ../results/variant_calling/normal.mpileup
+
+samtools mpileup -f GeneX_reference.fa ../results/variant_calling/bam/mutant_sorted.bam > ../results/variant_calling/mutant.mpileup
+
+# indexing FASTA ref. for bcftools
+samtools faidx GeneX_reference.fa
+
+# use bcftools for variant calling
+bcftools mpileup -Ou -f GeneX_reference.fa ../results/variant_calling/bam/normal_sorted.bam | bcftools call -mv -Ov -o ../results/variant_calling/vcf/normal.vcf
+
+bcftools mpileup -Ou -f GeneX_reference.fa ../results/variant_calling/bam/mutant_sorted.bam | bcftools call -mv -Ov -o ../results/variant_calling/vcf/mutant.vcf
+
+# check the VCF file just made
+cat ../results/variant_calling/vcf/normal.vcf
+
+cat ../results/variant_calling/vcf/mutant.vcf
+
+
+############# end of commands (submit) ##########
